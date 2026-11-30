@@ -261,6 +261,10 @@ st.markdown("""
         background: rgba(255, 255, 255, 0.35);
         border-radius: 1rem;
     }
+    .st-key-cluster_summary_controls [data-testid="stButtonGroup"] button {
+        max-width: 100%;
+        white-space: normal;
+    }
     .st-key-opt_filter_panel button[data-selected],
     .st-key-opt_filter_panel button[aria-pressed="true"],
     .st-key-cluster_summary_controls button[data-selected],
@@ -495,12 +499,12 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
     opsi_klaster = statistik.index.tolist()
     label_rerata = "Rata-rata per provinsi-tahun"
     opsi_ukuran = {label_rerata: "Rata_rata", "Akumulasi": "Akumulasi"}
-    with st.container(border=True, key="cluster_summary_controls"):
-        pilih_klaster, pilih_ukuran = st.columns([1.35, 1])
-        nama_klaster = pilih_klaster.pills(
+    kolom_kontrol, kolom_hasil = st.columns([1, 2.7], gap="medium")
+    with kolom_kontrol.container(border=True, key="cluster_summary_controls"):
+        nama_klaster = st.pills(
             "Pilih klaster", opsi_klaster, default=opsi_klaster[0], key="ringkasan_klaster_dipilih",
         ) or opsi_klaster[0]
-        ukuran = pilih_ukuran.pills(
+        ukuran = st.pills(
             "Bandingkan luas serangan", list(opsi_ukuran),
             default=label_rerata, format_func=str, key="ringkasan_ukuran_klaster",
         ) or label_rerata
@@ -524,7 +528,8 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
         height=max(170, 78 + 33 * jumlah_klaster), margin=dict(t=12, b=40, l=10, r=18),
         plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
     )
-    st.plotly_chart(fig, key="ringkasan_grafik_klaster", config={"displayModeBar": False})
+    kolom_hasil.markdown(f"#### Apa arti {nama_klaster}?")
+    kolom_hasil.plotly_chart(fig, key="ringkasan_grafik_klaster", config={"displayModeBar": False})
 
     kelompok = data_hasil[data_hasil["Klaster"] == nama_klaster]
     terpilih = statistik.loc[nama_klaster]
@@ -534,19 +539,18 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
     porsi_luas = terpilih["Akumulasi"] / total_luas if total_luas else 0.0
     peringkat = statistik[["Rata_rata", "Akumulasi"]].rank(ascending=False, method="min").loc[nama_klaster]
 
-    st.markdown(f"#### Apa arti {nama_klaster}?")
-    pasangan, rerata, akumulasi = st.columns(3)
+    pasangan, rerata, akumulasi = kolom_hasil.columns(3)
     pasangan.metric("Pasangan provinsi dan tahun", f"{jumlah} dari {jumlah_pasangan}")
     rerata.metric(label_rerata, f"{terpilih['Rata_rata']:,.1f} ha")
     akumulasi.metric("Akumulasi serangan", f"{terpilih['Akumulasi']:,.1f} ha")
-    st.markdown(
+    kolom_hasil.markdown(
         f"Klaster ini mencakup **{jumlah / jumlah_pasangan:.1%} dari seluruh pasangan provinsi dan tahun** "
         f"dan menyumbang **{porsi_luas:.1%} dari total luas serangan 11 OPT** di semua klaster untuk tahun yang dipilih."
     )
     if jumlah == 1:
-        st.caption("Profil ini berasal dari satu provinsi pada satu tahun. Buka daftar anggota untuk melihat kasusnya.")
+        kolom_hasil.caption("Profil ini berasal dari satu provinsi pada satu tahun. Buka daftar anggota untuk melihat kasusnya.")
 
-    st.markdown("##### Prioritas relatif dan langkah berikutnya")
+    kolom_hasil.markdown("##### Prioritas relatif dan langkah berikutnya")
     ukuran_prioritas = (
         ("Fokus pemeriksaan wilayah", "Rata_rata", label_rerata, (
             "Dahulukan pemeriksaan provinsi anggota, dimulai dari wilayah dengan luas serangan terbesar di klaster ini.",
@@ -585,20 +589,20 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
     <p>{langkah}</p>
 </div>"""
         )
-    st.markdown('<div class="cluster-priority-grid">\n' + "\n".join(kartu_prioritas) + "\n</div>", unsafe_allow_html=True)
+    kolom_hasil.markdown('<div class="cluster-priority-grid">\n' + "\n".join(kartu_prioritas) + "\n</div>", unsafe_allow_html=True)
 
     if terpilih["Akumulasi"] > 0:
         anggota_teratas = kelompok.loc[kelompok["Total_LTS_11_OPT_Ha"].idxmax()]
         tahun_teratas = anggota_teratas["Tahun"]
         provinsi_teratas = anggota_teratas["Provinsi"].removesuffix(f" ({tahun_teratas})")
-        st.markdown(
+        kolom_hasil.markdown(
             f"**Mulai tinjau {provinsi_teratas} ({tahun_teratas})**, anggota dengan luas serangan terbesar "
             f"di klaster ini (**{anggota_teratas['Total_LTS_11_OPT_Ha']:,.1f} ha**). "
             "Cek laporan terbaru di wilayah itu, lalu gunakan daftar OPT dominan dan mitigasi di bawah."
         )
-    st.caption("Prioritas ini berlaku untuk perbandingan klaster pada tahun yang dipilih. Status darurat perlu ditentukan dari pemeriksaan lapangan dan ambang yang relevan.")
+    kolom_hasil.caption("Prioritas ini berlaku untuk perbandingan klaster pada tahun yang dipilih. Status darurat perlu ditentukan dari pemeriksaan lapangan dan ambang yang relevan.")
 
-    with st.expander("Cara membaca angka dan skala prioritas"):
+    with kolom_hasil.expander("Cara membaca angka dan skala prioritas"):
         st.markdown("""
 **Satu pasangan provinsi dan tahun** berarti satu provinsi pada satu tahun. **Rata-rata** membagi luas serangan total klaster dengan jumlah pasangan. **Akumulasi** menjumlahkan luas serangan dari semua pasangan dalam klaster.
 
@@ -613,21 +617,21 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
 
     anggota_per_tahun = list(kelompok.groupby("Tahun", sort=True))
     tahun_anggota = ", ".join(str(tahun) for tahun, _ in anggota_per_tahun)
-    with st.expander(f"Daftar provinsi per tahun · {tahun_anggota}", expanded=jumlah <= 12):
+    with kolom_hasil.expander(f"Daftar provinsi per tahun · {tahun_anggota}", expanded=jumlah <= 12):
         for tahun, anggota in anggota_per_tahun:
             nama_provinsi = anggota["Provinsi"].str.removesuffix(f" ({tahun})").sort_values()
             st.markdown(f"**{tahun}** ({len(anggota)} provinsi) · {', '.join(nama_provinsi)}")
 
-    st.markdown("##### OPT dominan dan mitigasi")
+    kolom_hasil.markdown("##### OPT dominan dan mitigasi")
     rata_opt = kelompok[opt_cols].mean().sort_values(ascending=False)
     dominan = rata_opt[rata_opt > 0].head(3)
     if dominan.empty:
-        st.write("Dataset tidak memuat luas serangan OPT di atas nol untuk anggota klaster ini.")
+        kolom_hasil.write("Dataset tidak memuat luas serangan OPT di atas nol untuk anggota klaster ini.")
         return
     opt_utama = dominan.index[0]
     if terpilih["Rata_rata"] > 0:
         porsi_opt = dominan.iloc[0] / terpilih["Rata_rata"]
-        st.markdown(f"**{opt_utama}** memiliki rata-rata serangan tertinggi dan menyumbang sekitar **{porsi_opt:.1%}** dari luas serangan klaster ini.")
+        kolom_hasil.markdown(f"**{opt_utama}** memiliki rata-rata serangan tertinggi dan menyumbang sekitar **{porsi_opt:.1%}** dari luas serangan klaster ini.")
 
     rincian_opt = []
     for nama_opt, luas in dominan.items():
@@ -647,7 +651,7 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
     </dl>
 </li>"""
         )
-    st.markdown(
+    kolom_hasil.markdown(
         '<ul class="cluster-opt-list">\n' + "\n".join(rincian_opt) + "\n</ul>",
         unsafe_allow_html=True,
     )
