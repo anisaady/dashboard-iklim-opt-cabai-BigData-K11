@@ -358,6 +358,15 @@ if menu == "HOME":
 # HALAMAN 2: REGRESI IKLIM
 # ==============================================================================
 elif menu == "REGRESI IKLIM":
+    panel_data = pd.read_csv("panel_cabai_2022_2024.csv")
+    tahun_terpilih = [tahun for tahun in sorted(panel_data["Tahun"].unique())
+                      if st.checkbox(str(tahun), value=(tahun == 2023), key=f"{menu}_{tahun}")]
+    if not tahun_terpilih:
+        st.warning("Pilih minimal satu tahun.")
+        st.stop()
+    df = panel_data[panel_data["Tahun"].isin(tahun_terpilih)].copy()
+    df["Virus Kuning"] = df["Virus Kuning/Thrip"]
+    st.caption("Kolom Virus Kuning pada analisis menggunakan data Virus Kuning/Thrip dari dataset panel.")
     st.markdown("""
     <div style="display:flex; justify-content:space-between; align-items:flex-end;">
         <div>
@@ -383,6 +392,8 @@ elif menu == "REGRESI IKLIM":
     with c4:
         st.write("")
         use_log = st.toggle("Log(Y+1)", value=False)
+
+    df = df.dropna(subset=[target_y] + pred_x)
 
     if len(pred_x) == 0:
         st.warning("Pilih minimal 1 variabel iklim di atas ya!")
@@ -434,6 +445,15 @@ elif menu == "REGRESI IKLIM":
 # HALAMAN 3: KLUSTERING
 # ==============================================================================
 elif menu == "KLUSTERING":
+    panel_data = pd.read_csv("panel_cabai_2022_2024.csv")
+    tahun_terpilih = [tahun for tahun in sorted(panel_data["Tahun"].unique())
+                      if st.checkbox(str(tahun), value=(tahun == 2023), key=f"{menu}_{tahun}")]
+    if not tahun_terpilih:
+        st.warning("Pilih minimal satu tahun.")
+        st.stop()
+    df = panel_data[panel_data["Tahun"].isin(tahun_terpilih)].copy()
+    df["Virus Kuning"] = df["Virus Kuning/Thrip"]
+    st.caption("Kolom Virus Kuning pada analisis menggunakan data Virus Kuning/Thrip dari dataset panel.")
     st.markdown("""
     <div style="display:flex; justify-content:space-between; align-items:flex-end;">
         <div>
