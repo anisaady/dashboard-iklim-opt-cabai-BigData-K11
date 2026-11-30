@@ -622,7 +622,7 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
             nama_provinsi = anggota["Provinsi"].str.removesuffix(f" ({tahun})").sort_values()
             st.markdown(f"**{tahun}** ({len(anggota)} provinsi) · {', '.join(nama_provinsi)}")
 
-    kolom_hasil.markdown("##### OPT dominan dan mitigasi")
+    kolom_hasil.markdown(f"##### OPT dominan dan mitigasi {nama_klaster.lower()}")
     rata_opt = kelompok[opt_cols].mean().sort_values(ascending=False)
     dominan = rata_opt[rata_opt > 0].head(3)
     if dominan.empty:
