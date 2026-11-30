@@ -256,6 +256,48 @@ st.markdown("""
         font-weight: 700;
         white-space: nowrap;
     }
+    .st-key-opt_filter_panel {
+        background: rgba(255, 255, 255, 0.35);
+        border-radius: 1rem;
+    }
+    .st-key-opt_filter_panel button[data-selected],
+    .st-key-opt_filter_panel button[aria-pressed="true"] {
+        background: #1C7C91;
+        border-color: #1C7C91;
+        color: #FFFFFF;
+    }
+
+    /* Rincian OPT dominan di Data & Kesimpulan */
+    .cluster-opt-list > li + li {
+        margin-top: 0.85rem;
+    }
+    .cluster-opt-rows {
+        display: grid;
+        grid-template-columns: 4.5rem minmax(0, 1fr);
+        gap: 0.35rem 0.6rem;
+        margin: 0.4rem 0 0;
+        font-size: 0.85rem;
+    }
+    .cluster-opt-rows dt {
+        font-weight: 700;
+        padding-top: 0.2rem;
+    }
+    .cluster-opt-rows dd {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin: 0;
+    }
+    .cluster-opt-rows .opt-climate-pill {
+        white-space: normal;
+    }
+    .cluster-opt-rows .cluster-mitigation-pill {
+        background: #A5432D;
+    }
+    .cluster-opt-rows .cluster-no-label {
+        background: #E5EDEE;
+        color: #264653;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -266,9 +308,9 @@ st.markdown("""
 def load_data():
     return pd.read_csv("dataset_tubes_cabai_2023.csv")
 
-@st.cache_resource(show_spinner=False)
-def load_batas_provinsi():
-    path = Path(__file__).with_name("indonesia-province.geojson.gz")
+@st.cache_resource(show_spinner=False, max_entries=1)
+def load_batas_provinsi(path, versi_file):
+    # Waktu modifikasi menjadi bagian dari kunci cache saat file peta diperbarui.
     with gzip.open(path, "rt", encoding="utf-8") as file_peta:
         return {fitur["properties"]["NAME_1"]: fitur for fitur in json.load(file_peta)["features"]}
 
@@ -298,6 +340,68 @@ info_opt = {
     "Ulat Grayak": ("Larva ngengat pemakan daun yang dapat merusak daun dan bagian tanaman lain.", [], "Pantau telur dan larva; kumpulkan; musuh alami", "https://databases.nbair.res.in/insectpests/images/Spodoptera-litura8.jpg", "ICAR-NBAIR, Spodoptera litura", "https://databases.nbair.res.in/insectpests/Spodoptera-litura.php"),
     "Virus Mozaik": ("Penyakit virus yang menyebabkan pola belang terang dan gelap pada daun.", [], "Bibit sehat; sanitasi alat; kendalikan vektor", "https://www.opsmoac.go.th/data/warning/l/620500000495.jpg", "Kementerian Pertanian dan Koperasi Thailand", "https://www.opsmoac.go.th/nongbualamphu-warning-preview-411291791338"),
 }
+
+@st.fragment
+def tampilkan_katalog_opt():
+    st.markdown("### Kenali 11 OPT Cabai")
+    ikon_filter = {
+        "Semua OPT": "🌶️", "Curah hujan": "🌧️", "Suhu": "🌡️",
+        "Kelembapan": "💧", "Tanpa label": "○",
+    }
+    with st.container(border=True, key="opt_filter_panel"):
+        pilihan = st.pills(
+            "Filter label iklim", list(ikon_filter), default="Semua OPT",
+            format_func=lambda label: f"{ikon_filter[label]} {label}",
+            key="home_filter_iklim_opt",
+        ) or "Semua OPT"
+
+        with st.expander("ℹ️ Cara membaca label iklim"):
+            st.markdown("""
+**🏷️ Ada label** berarti literatur melaporkan kaitan antara OPT dan faktor iklim tersebut. Kesimpulan sebab-akibat memerlukan bukti tambahan.
+
+**○ Tanpa label** berarti OPT ini belum diberi label iklim di katalog. Faktor iklim masih mungkin berperan.
+
+💡 Coba pilih **Curah hujan** untuk melihat contoh OPT yang memiliki label itu.
+""")
+
+    if pilihan == "Semua OPT":
+        daftar_opt = list(info_opt.items())
+    elif pilihan == "Tanpa label":
+        daftar_opt = [(nama, info) for nama, info in info_opt.items() if not info[1]]
+    else:
+        daftar_opt = [(nama, info) for nama, info in info_opt.items() if pilihan in info[1]]
+
+    st.caption(f"Menampilkan **{len(daftar_opt)} dari {len(info_opt)} OPT**.")
+    emoji_opt = {
+        "Virus Kuning": "🟡", "Lalat Buah": "🪰", "Antraknose": "🍄",
+        "Layu Bakteri": "🦠", "Virus Keriting": "🌀", "Bercak Daun": "🍃",
+        "Kutu Daun": "🪲", "Layu Fusarium": "🥀", "Tungau": "🔎",
+        "Ulat Grayak": "🐛", "Virus Mozaik": "🧩",
+    }
+    kiri, kanan = st.columns(2)
+    jumlah_kiri = (len(daftar_opt) + 1) // 2
+    for indeks, (nama_opt, (deskripsi, label_iklim, _, foto, kredit, sumber_foto)) in enumerate(daftar_opt):
+        kolom = kiri if indeks < jumlah_kiri else kanan
+        label_html = "".join(
+            f'<span class="opt-climate-pill">{escape(label)}</span>' for label in label_iklim
+        ) or "<span>Belum diberi label</span>"
+
+        with kolom.expander(f"{emoji_opt[nama_opt]} {nama_opt}"):
+            st.markdown(
+                f"""<div class="opt-detail">
+    <figure class="opt-photo">
+        <img src="{escape(foto)}" alt="Foto {escape(nama_opt)}" loading="lazy" decoding="async">
+        <figcaption>Sumber foto: {escape(kredit)}</figcaption>
+    </figure>
+    <div class="opt-info">
+        <p>{escape(deskripsi)}</p>
+        <div class="opt-climate"><strong>Faktor iklim:</strong>{label_html}</div>
+        <a href="{escape(sumber_foto)}" target="_blank" rel="noopener noreferrer">Lihat sumber foto</a>
+    </div>
+</div>""",
+                unsafe_allow_html=True,
+            )
+
 
 # ==============================================================================
 # TOP BAR (LOGO DI KIRI + MENU PILIHAN DI BAR ATAS KANAN)
@@ -422,37 +526,7 @@ if menu == "HOME":
         st.plotly_chart(fig_pie, use_container_width=True)
     st.markdown('</div>', unsafe_allow_html=True)
 
-    st.markdown("### Kenali 11 OPT Cabai")
-    st.caption("Label menunjukkan faktor iklim yang berkaitan menurut literatur, bukan bukti sebab-akibat pada dataset ini. Tanpa label berarti belum diberi label, bukan berarti tidak dipengaruhi iklim.")
-    emoji_opt = {
-        "Virus Kuning": "🟡", "Lalat Buah": "🪰", "Antraknose": "🍄",
-        "Layu Bakteri": "🦠", "Virus Keriting": "🌀", "Bercak Daun": "🍃",
-        "Kutu Daun": "🪲", "Layu Fusarium": "🥀", "Tungau": "🔎",
-        "Ulat Grayak": "🐛", "Virus Mozaik": "🧩",
-    }
-    kiri, kanan = st.columns(2)
-    jumlah_kiri = (len(info_opt) + 1) // 2
-    for indeks, (nama_opt, (deskripsi, label_iklim, _, foto, kredit, sumber_foto)) in enumerate(info_opt.items()):
-        kolom = kiri if indeks < jumlah_kiri else kanan
-        label_html = "".join(
-            f'<span class="opt-climate-pill">{escape(label)}</span>' for label in label_iklim
-        ) or "<span>Belum diberi label</span>"
-
-        with kolom.expander(f"{emoji_opt[nama_opt]} {nama_opt}"):
-            st.markdown(
-                f"""<div class="opt-detail">
-    <figure class="opt-photo">
-        <img src="{escape(foto)}" alt="Foto {escape(nama_opt)}" loading="lazy" decoding="async">
-        <figcaption>Sumber foto: {escape(kredit)}</figcaption>
-    </figure>
-    <div class="opt-info">
-        <p>{escape(deskripsi)}</p>
-        <div class="opt-climate"><strong>Faktor iklim:</strong>{label_html}</div>
-        <a href="{escape(sumber_foto)}" target="_blank" rel="noopener noreferrer">Lihat sumber foto</a>
-    </div>
-</div>""",
-                unsafe_allow_html=True,
-            )
+    tampilkan_katalog_opt()
 
 # ==============================================================================
 # HALAMAN 2: REGRESI IKLIM
@@ -614,7 +688,8 @@ elif menu == "KLUSTERING":
     st.plotly_chart(fig_pca, use_container_width=True)
 
     # Peta provinsi memakai hasil klaster yang sama dengan grafik PCA di atas.
-    batas_provinsi = load_batas_provinsi()
+    path_peta = Path(__file__).with_name("indonesia-province.geojson.gz")
+    batas_provinsi = load_batas_provinsi(path_peta, path_peta.stat().st_mtime_ns)
     data_peta = df_c.copy()
     data_peta["Nama_Peta"] = data_peta["Provinsi"].str.replace(r" \(\d{4}\)$", "", regex=True).replace({
         "DKI Jakarta": "Jakarta Raya", "DI Yogyakarta": "Yogyakarta"
@@ -701,15 +776,43 @@ else:
         st.caption("Hasil terakhir di menu Klustering • Tahun: " + ", ".join(map(str, hasil_klaster["tahun"])) + f" • {hasil_klaster['k']} klaster")
         st.caption("OPT dominan ditentukan dari rata-rata luas serangan, bukan dari pengaruh iklim. Label merupakan kaitan dari literatur.")
         for nama_klaster, kelompok in data_hasil.groupby("Klaster", sort=True):
+            rata_total = kelompok["Total_LTS_11_OPT_Ha"].mean()
+            st.markdown(f"#### {nama_klaster}\n\n{len(kelompok)} data provinsi-tahun • Rata-rata total {rata_total:,.1f} ha")
+
+            anggota_per_tahun = list(kelompok.groupby("Tahun", sort=True))
+            tahun_anggota = ", ".join(str(tahun) for tahun, _ in anggota_per_tahun)
+            with st.expander(f"Daftar provinsi per tahun · {tahun_anggota}", expanded=len(kelompok) <= 12):
+                for tahun, anggota in anggota_per_tahun:
+                    nama_provinsi = anggota["Provinsi"].str.removesuffix(f" ({tahun})").sort_values()
+                    st.markdown(f"**{tahun}** ({len(anggota)} provinsi) · {', '.join(nama_provinsi)}")
+
             rata_opt = kelompok[opt_cols].mean().sort_values(ascending=False)
             dominan = rata_opt[rata_opt > 0].head(3)
-            st.markdown(f"**{nama_klaster}** — {len(kelompok)} data provinsi-tahun; rata-rata total {kelompok['Total_LTS_11_OPT_Ha'].mean():,.1f} ha.")
             if dominan.empty:
                 st.write("Tidak ada luas serangan OPT tercatat.")
             else:
+                rincian_opt = []
                 for nama_opt, luas in dominan.items():
                     _, labels, mitigasi, _, _, _ = info_opt[nama_opt]
-                    st.markdown(f"- **{nama_opt}** ({luas:,.1f} ha rata-rata) · Iklim: {', '.join(labels) if labels else 'belum diberi label'} · Mitigasi: {mitigasi}.")
+                    pil_iklim = "".join(
+                        f'<span class="opt-climate-pill">{escape(label)}</span>' for label in labels
+                    ) or '<span class="opt-climate-pill cluster-no-label">Belum diberi label</span>'
+                    pil_mitigasi = "".join(
+                        f'<span class="opt-climate-pill cluster-mitigation-pill">{escape(langkah.strip())}</span>'
+                        for langkah in mitigasi.split(";")
+                    )
+                    rincian_opt.append(
+                        f"""<li><strong>{escape(nama_opt)}</strong> ({luas:,.1f} ha rata-rata)
+    <dl class="cluster-opt-rows">
+        <dt>Iklim</dt><dd>{pil_iklim}</dd>
+        <dt>Mitigasi</dt><dd>{pil_mitigasi}</dd>
+    </dl>
+</li>"""
+                    )
+                st.markdown(
+                    '<ul class="cluster-opt-list">\n' + "\n".join(rincian_opt) + "\n</ul>",
+                    unsafe_allow_html=True,
+                )
 
     st.divider()
     st.markdown("#####  Dataset Gabungan 34 Provinsi (Tahun 2023)")
