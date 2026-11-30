@@ -1,3 +1,8 @@
+import gzip
+import json
+from html import escape
+from pathlib import Path
+
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -209,6 +214,48 @@ st.markdown("""
         text-shadow: 0 2px 10px rgba(18, 69, 89, 0.3);
         line-height: 1;
     }
+
+    /* Detail OPT di Home */
+    .opt-detail {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 0.85rem;
+    }
+    .opt-photo {
+        flex: 1 1 8rem;
+        margin: 0;
+    }
+    .opt-photo img {
+        display: block;
+        width: 100%;
+        border-radius: 0.5rem;
+    }
+    .opt-photo figcaption {
+        margin-top: 0.3rem;
+        font-size: 0.75rem;
+        color: #264653;
+    }
+    .opt-info {
+        flex: 2 1 12rem;
+        min-width: 0;
+    }
+    .opt-climate {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.7rem;
+    }
+    .opt-climate-pill {
+        background: #1C7C91;
+        color: #FFFFFF;
+        padding: 0.25rem 0.7rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -218,6 +265,12 @@ st.markdown("""
 @st.cache_data
 def load_data():
     return pd.read_csv("dataset_tubes_cabai_2023.csv")
+
+@st.cache_resource(show_spinner=False)
+def load_batas_provinsi():
+    path = Path(__file__).with_name("indonesia-province.geojson.gz")
+    with gzip.open(path, "rt", encoding="utf-8") as file_peta:
+        return {fitur["properties"]["NAME_1"]: fitur for fitur in json.load(file_peta)["features"]}
 
 try:
     df = load_data()
@@ -371,15 +424,35 @@ if menu == "HOME":
 
     st.markdown("### Kenali 11 OPT Cabai")
     st.caption("Label menunjukkan faktor iklim yang berkaitan menurut literatur, bukan bukti sebab-akibat pada dataset ini. Tanpa label berarti belum diberi label, bukan berarti tidak dipengaruhi iklim.")
-    for nama_opt, (deskripsi, label_iklim, _, foto, kredit, sumber_foto) in info_opt.items():
-        with st.expander(nama_opt):
-            foto_col, info_col = st.columns([1, 2])
-            with foto_col:
-                st.image(foto, caption=f"Sumber foto: {kredit}", use_container_width=True)
-            with info_col:
-                st.write(deskripsi)
-                st.markdown("**Faktor iklim:** " + (" • ".join(label_iklim) if label_iklim else "Belum diberi label"))
-                st.markdown(f"[Lihat sumber foto]({sumber_foto})")
+    emoji_opt = {
+        "Virus Kuning": "🟡", "Lalat Buah": "🪰", "Antraknose": "🍄",
+        "Layu Bakteri": "🦠", "Virus Keriting": "🌀", "Bercak Daun": "🍃",
+        "Kutu Daun": "🪲", "Layu Fusarium": "🥀", "Tungau": "🔎",
+        "Ulat Grayak": "🐛", "Virus Mozaik": "🧩",
+    }
+    kiri, kanan = st.columns(2)
+    jumlah_kiri = (len(info_opt) + 1) // 2
+    for indeks, (nama_opt, (deskripsi, label_iklim, _, foto, kredit, sumber_foto)) in enumerate(info_opt.items()):
+        kolom = kiri if indeks < jumlah_kiri else kanan
+        label_html = "".join(
+            f'<span class="opt-climate-pill">{escape(label)}</span>' for label in label_iklim
+        ) or "<span>Belum diberi label</span>"
+
+        with kolom.expander(f"{emoji_opt[nama_opt]} {nama_opt}"):
+            st.markdown(
+                f"""<div class="opt-detail">
+    <figure class="opt-photo">
+        <img src="{escape(foto)}" alt="Foto {escape(nama_opt)}" loading="lazy" decoding="async">
+        <figcaption>Sumber foto: {escape(kredit)}</figcaption>
+    </figure>
+    <div class="opt-info">
+        <p>{escape(deskripsi)}</p>
+        <div class="opt-climate"><strong>Faktor iklim:</strong>{label_html}</div>
+        <a href="{escape(sumber_foto)}" target="_blank" rel="noopener noreferrer">Lihat sumber foto</a>
+    </div>
+</div>""",
+                unsafe_allow_html=True,
+            )
 
 # ==============================================================================
 # HALAMAN 2: REGRESI IKLIM
@@ -541,10 +614,7 @@ elif menu == "KLUSTERING":
     st.plotly_chart(fig_pca, use_container_width=True)
 
     # Peta provinsi memakai hasil klaster yang sama dengan grafik PCA di atas.
-    import json
-    import gzip
-    with gzip.open("indonesia-province.geojson.gz", "rt", encoding="utf-8") as file_peta:
-        batas_provinsi = json.load(file_peta)
+    batas_provinsi = load_batas_provinsi()
     data_peta = df_c.copy()
     data_peta["Nama_Peta"] = data_peta["Provinsi"].str.replace(r" \(\d{4}\)$", "", regex=True).replace({
         "DKI Jakarta": "Jakarta Raya", "DI Yogyakarta": "Yogyakarta"
@@ -558,13 +628,19 @@ elif menu == "KLUSTERING":
         with tab:
             data_tahun = data_peta[data_peta["Tahun"] == tahun].sort_values("Klaster")
             fig_map = px.choropleth(
-                data_tahun, geojson=batas_provinsi, locations="Nama_Peta",
+                data_tahun, locations="Nama_Peta",
                 featureidkey="properties.NAME_1", color="Klaster",
                 color_discrete_map=warna_peta,
                 category_orders={"Klaster": [f"Klaster {i+1}" for i in range(k_val)]},
                 hover_name="Provinsi", hover_data={"Nama_Peta": False, "Total_LTS_11_OPT_Ha": ":,.1f"},
                 title=f"Peta Klaster Provinsi Tahun {tahun}"
             )
+            # Setiap warna hanya membawa geometri provinsi pada klaster tersebut.
+            for trace in fig_map.data:
+                trace.geojson = {
+                    "type": "FeatureCollection",
+                    "features": [batas_provinsi[nama] for nama in trace.locations],
+                }
             fig_map.update_geos(fitbounds="locations", visible=False)
             fig_map.update_layout(paper_bgcolor="rgba(0,0,0,0)", height=450, margin=dict(t=50, b=10, l=10, r=10))
             st.plotly_chart(fig_map, use_container_width=True)
