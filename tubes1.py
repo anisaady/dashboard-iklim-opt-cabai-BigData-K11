@@ -265,6 +265,17 @@ st.markdown("""
         max-width: 100%;
         white-space: normal;
     }
+    @media (min-width: 768px) {
+        /* Kolom hasil membatasi posisi panel pilihan saat halaman digulir. */
+        [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-cluster_summary_controls) {
+            overflow: visible;
+        }
+        [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.st-key-cluster_summary_controls) {
+            position: sticky;
+            top: 1rem;
+            align-self: flex-start;
+        }
+    }
     .st-key-opt_filter_panel button[data-selected],
     .st-key-opt_filter_panel button[aria-pressed="true"],
     .st-key-cluster_summary_controls button[data-selected],
@@ -418,8 +429,6 @@ def tampilkan_katalog_opt():
 **🏷️ Ada label** berarti literatur melaporkan kaitan antara OPT dan faktor iklim tersebut. Kesimpulan sebab-akibat memerlukan bukti tambahan.
 
 **○ Tanpa label** berarti OPT ini belum diberi label iklim di katalog. Faktor iklim masih mungkin berperan.
-
-💡 Coba pilih **Curah hujan** untuk melihat contoh OPT yang memiliki label itu.
 """)
 
     if pilihan == "Semua OPT":
