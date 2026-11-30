@@ -360,8 +360,6 @@ def tampilkan_katalog_opt():
 **🏷️ Ada label** berarti literatur melaporkan kaitan antara OPT dan faktor iklim tersebut. Kesimpulan sebab-akibat memerlukan bukti tambahan.
 
 **○ Tanpa label** berarti OPT ini belum diberi label iklim di katalog. Faktor iklim masih mungkin berperan.
-
-💡 Coba pilih **Curah hujan** untuk melihat contoh OPT yang memiliki label itu.
 """)
 
     if pilihan == "Semua OPT":
