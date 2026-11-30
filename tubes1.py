@@ -231,6 +231,21 @@ opt_cols = [
     "Tungau", "Ulat Grayak", "Virus Mozaik"
 ]
 
+# Informasi OPT dan rujukan gambar untuk bagian Home dan kesimpulan.
+info_opt = {
+    "Virus Kuning": ("Penyakit virus dengan gejala daun menguning dan pertumbuhan terhambat.", [], "Bibit sehat; kendalikan kutu kebul; cabut tanaman sakit", "https://www.mdpi.com/viruses/viruses-15-01278/article_deploy/html/images/viruses-15-01278-g005.png", "Penelitian begomovirus cabai di Jawa", "https://www.mdpi.com/1999-4915/15/6/1278"),
+    "Lalat Buah": ("Larvanya berkembang di dalam buah dan menyebabkan buah rusak atau membusuk.", [], "Sanitasi buah; perangkap; panen teratur", "https://databases.nbair.res.in/insectpests/images/Bactrocera-latifrons1.jpg", "ICAR-NBAIR, Bactrocera latifrons", "https://databases.nbair.res.in/insectpests/Bactrocera-latifrons.php"),
+    "Antraknose": ("Penyakit jamur yang menimbulkan bercak cekung dan busuk pada buah.", ["Curah hujan", "Suhu", "Kelembapan"], "Benih sehat; sanitasi; kurangi percikan air", "https://apps.lucidcentral.org/pppw_v10/images/entities/capsicum_chilli_anthracnose_177/2004062301.jpg", "Pacific Pests, Pathogens and Weeds", "https://apps.lucidcentral.org/pppw_v10/text/web_full/entities/capsicum_chilli_anthracnose_177.htm"),
+    "Layu Bakteri": ("Penyakit bakteri yang menyumbat jaringan tanaman dan menyebabkan layu.", ["Suhu"], "Drainase; varietas tahan; rotasi bukan inang", "https://infonet-biovision.org/sites/default/files/plant_health/cropsfruitsvegetables/1659_0.jpeg", "Biovision, layu bakteri", "https://infonet-biovision.org/PlantHealth/MinorPests/Bacterial-wilt-3"),
+    "Virus Keriting": ("Penyakit virus yang menyebabkan daun keriting dan tanaman kerdil.", ["Curah hujan", "Suhu", "Kelembapan"], "Bibit sehat; kendalikan kutu kebul; sanitasi", "https://bugwoodcloud.org/images/768x512/5627152.jpg", "Thirunarayanan Perumal, Banaras Hindu University, Bugwood.org", "https://www.ipmimages.org/browse/image/5627152"),
+    "Bercak Daun": ("Penyakit yang menimbulkan bercak pada daun dan dapat menyebabkan daun rontok.", ["Curah hujan", "Suhu", "Kelembapan"], "Benih sehat; sanitasi; kurangi kebasahan daun", "https://cdn.shopify.com/s/files/1/0695/8333/9635/files/Frogeye-pepper-2-MNetz.jpg?v=1779530568", "Bhumi Agro, bercak daun cabai", "https://bhumiagroindustries.com/blogs/farming-tips/5-common-diseases-in-chilli-crops-symptoms-causes-and-treatment"),
+    "Kutu Daun": ("Serangga pengisap cairan tanaman yang juga dapat menularkan virus.", [], "Pantau daun; kendalikan vektor; musuh alami", "https://www.pepperscale.com/wp-content/uploads/2021/11/Aphids-on-a-plant.jpg", "PepperScale, kutu daun", "https://www.pepperscale.com/aphids-on-pepper-plants/"),
+    "Layu Fusarium": ("Penyakit jamur tular tanah yang menyebabkan daun menguning dan layu.", [], "Benih sehat; rotasi; sanitasi alat", "https://blog.cambiagro.com/wp-content/uploads/2024/09/Fusarium-oxysporum-fusariosis-chile-tomate.jpg", "Cambiagro, gejala Fusarium", "https://blog.cambiagro.com/chile-pimiento/enfermedades-del-chile-pimiento/enfermedades-del-chile-pimiento/"),
+    "Tungau": ("Hama sangat kecil yang mengisap jaringan muda dan membuat daun berubah bentuk.", [], "Pantau pucuk; musuh alami; sanitasi", "https://upload.wikimedia.org/wikipedia/commons/8/84/2510006-PPT-broad_mite_%28Polyphagotarsonemus_latus%29.jpg", "David Riley, University of Georgia, CC BY, Wikimedia Commons", "https://commons.wikimedia.org/wiki/File:2510006-PPT-broad_mite_(Polyphagotarsonemus_latus).jpg"),
+    "Ulat Grayak": ("Larva ngengat pemakan daun yang dapat merusak daun dan bagian tanaman lain.", [], "Pantau telur dan larva; kumpulkan; musuh alami", "https://databases.nbair.res.in/insectpests/images/Spodoptera-litura8.jpg", "ICAR-NBAIR, Spodoptera litura", "https://databases.nbair.res.in/insectpests/Spodoptera-litura.php"),
+    "Virus Mozaik": ("Penyakit virus yang menyebabkan pola belang terang dan gelap pada daun.", [], "Bibit sehat; sanitasi alat; kendalikan vektor", "https://www.opsmoac.go.th/data/warning/l/620500000495.jpg", "Kementerian Pertanian dan Koperasi Thailand", "https://www.opsmoac.go.th/nongbualamphu-warning-preview-411291791338"),
+}
+
 # ==============================================================================
 # TOP BAR (LOGO DI KIRI + MENU PILIHAN DI BAR ATAS KANAN)
 # ==============================================================================
@@ -354,19 +369,22 @@ if menu == "HOME":
         st.plotly_chart(fig_pie, use_container_width=True)
     st.markdown('</div>', unsafe_allow_html=True)
 
+    st.markdown("### Kenali 11 OPT Cabai")
+    st.caption("Label menunjukkan faktor iklim yang berkaitan menurut literatur, bukan bukti sebab-akibat pada dataset ini. Tanpa label berarti belum diberi label, bukan berarti tidak dipengaruhi iklim.")
+    for nama_opt, (deskripsi, label_iklim, _, foto, kredit, sumber_foto) in info_opt.items():
+        with st.expander(nama_opt):
+            foto_col, info_col = st.columns([1, 2])
+            with foto_col:
+                st.image(foto, caption=f"Sumber foto: {kredit}", use_container_width=True)
+            with info_col:
+                st.write(deskripsi)
+                st.markdown("**Faktor iklim:** " + (" • ".join(label_iklim) if label_iklim else "Belum diberi label"))
+                st.markdown(f"[Lihat sumber foto]({sumber_foto})")
+
 # ==============================================================================
 # HALAMAN 2: REGRESI IKLIM
 # ==============================================================================
 elif menu == "REGRESI IKLIM":
-    panel_data = pd.read_csv("panel_cabai_2022_2024.csv")
-    tahun_terpilih = [tahun for tahun in sorted(panel_data["Tahun"].unique())
-                      if st.checkbox(str(tahun), value=(tahun == 2023), key=f"{menu}_{tahun}")]
-    if not tahun_terpilih:
-        st.warning("Pilih minimal satu tahun.")
-        st.stop()
-    df = panel_data[panel_data["Tahun"].isin(tahun_terpilih)].copy()
-    df["Virus Kuning"] = df["Virus Kuning/Thrip"]
-    st.caption("Kolom Virus Kuning pada analisis menggunakan data Virus Kuning/Thrip dari dataset panel.")
     st.markdown("""
     <div style="display:flex; justify-content:space-between; align-items:flex-end;">
         <div>
@@ -376,6 +394,21 @@ elif menu == "REGRESI IKLIM":
         <div class="section-num">02</div>
     </div>
     """, unsafe_allow_html=True)
+
+    panel_data = pd.read_csv("panel_cabai_2022_2024.csv")
+    st.markdown('<div style="color:#164E63;font-weight:700;font-size:0.85rem;margin:1rem 0 0.3rem;">PILIH TAHUN DATA</div>', unsafe_allow_html=True)
+    tahun_terpilih = []
+    tahun_opsi = sorted(panel_data["Tahun"].unique())
+    tahun_kolom = st.columns([1, 1, 1, 3])
+    for kolom, tahun in zip(tahun_kolom, tahun_opsi):
+        with kolom:
+            if st.checkbox(str(tahun), value=(tahun == 2023), key=f"{menu}_{tahun}"):
+                tahun_terpilih.append(tahun)
+    if not tahun_terpilih:
+        st.warning("Pilih minimal satu tahun.")
+        st.stop()
+    df = panel_data[panel_data["Tahun"].isin(tahun_terpilih)].copy()
+    df["Virus Kuning"] = df["Virus Kuning/Thrip"]
 
     st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
     c1, c2, c3, c4 = st.columns([1.2, 1.5, 1.1, 0.8])
@@ -445,15 +478,6 @@ elif menu == "REGRESI IKLIM":
 # HALAMAN 3: KLUSTERING
 # ==============================================================================
 elif menu == "KLUSTERING":
-    panel_data = pd.read_csv("panel_cabai_2022_2024.csv")
-    tahun_terpilih = [tahun for tahun in sorted(panel_data["Tahun"].unique())
-                      if st.checkbox(str(tahun), value=(tahun == 2023), key=f"{menu}_{tahun}")]
-    if not tahun_terpilih:
-        st.warning("Pilih minimal satu tahun.")
-        st.stop()
-    df = panel_data[panel_data["Tahun"].isin(tahun_terpilih)].copy()
-    df["Virus Kuning"] = df["Virus Kuning/Thrip"]
-    st.caption("Kolom Virus Kuning pada analisis menggunakan data Virus Kuning/Thrip dari dataset panel.")
     st.markdown("""
     <div style="display:flex; justify-content:space-between; align-items:flex-end;">
         <div>
@@ -463,6 +487,23 @@ elif menu == "KLUSTERING":
         <div class="section-num">03</div>
     </div>
     """, unsafe_allow_html=True)
+
+    panel_data = pd.read_csv("panel_cabai_2022_2024.csv")
+    st.markdown('<div style="color:#164E63;font-weight:700;font-size:0.85rem;margin:1rem 0 0.3rem;">PILIH TAHUN DATA</div>', unsafe_allow_html=True)
+    tahun_terpilih = []
+    tahun_opsi = sorted(panel_data["Tahun"].unique())
+    tahun_kolom = st.columns([1, 1, 1, 3])
+    for kolom, tahun in zip(tahun_kolom, tahun_opsi):
+        with kolom:
+            if st.checkbox(str(tahun), value=(tahun == 2023), key=f"{menu}_{tahun}"):
+                tahun_terpilih.append(tahun)
+    if not tahun_terpilih:
+        st.warning("Pilih minimal satu tahun.")
+        st.stop()
+    df = panel_data[panel_data["Tahun"].isin(tahun_terpilih)].copy()
+    df["Virus Kuning"] = df["Virus Kuning/Thrip"]
+    st.caption("Setiap titik dan anggota klaster mewakili satu provinsi pada satu tahun. Jika beberapa tahun dipilih, provinsi dapat muncul lebih dari sekali.")
+    df["Provinsi"] = df["Provinsi"] + " (" + df["Tahun"].astype(str) + ")"
 
     st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
     scaler = StandardScaler()
@@ -479,6 +520,7 @@ elif menu == "KLUSTERING":
     order_c = df_c.groupby("raw")["Total_LTS_11_OPT_Ha"].mean().sort_values(ascending=False).index.tolist()
     df_c["Klaster"] = df_c["raw"].map({old: f"Klaster {i+1}" for i, old in enumerate(order_c)})
     sil_val = silhouette_score(X_scaled, df_c["Klaster"])
+    st.session_state["hasil_klaster_kesimpulan"] = {"data": df_c.copy(), "tahun": list(tahun_terpilih), "k": k_val}
 
     with c_mt:
         st.metric("Silhouette Score", f"{sil_val:.4f}", f"k = {k_val} Kelompok")
@@ -490,13 +532,42 @@ elif menu == "KLUSTERING":
     fig_pca = px.scatter(
         df_c.sort_values("Klaster"), x="PC1", y="PC2", color="Klaster",
         size="Total_LTS_11_OPT_Ha", size_max=34, text="Provinsi",
-        color_discrete_sequence=["#C85A32", "#1C7C91", "#2A9D8F", "#E9C46A", "#6D597A"],
+        color_discrete_sequence=["#C85A32", "#1C7C91", "#2A9D8F", "#E9C46A", "#6D597A", "#8854D0"],
         hover_data=["Total_LTS_11_OPT_Ha", "Antraknose", "Virus Kuning"],
         title=f"Peta Sebaran Klaster 34 Provinsi (Varians Terjelaskan PCA: {pca.explained_variance_ratio_.sum()*100:.1f}%)"
     )
     fig_pca.update_traces(textposition="top center")
     fig_pca.update_layout(plot_bgcolor="rgba(255,255,255,0.5)", paper_bgcolor="rgba(0,0,0,0)", height=430)
     st.plotly_chart(fig_pca, use_container_width=True)
+
+    # Peta provinsi memakai hasil klaster yang sama dengan grafik PCA di atas.
+    import json
+    import gzip
+    with gzip.open("indonesia-province.geojson.gz", "rt", encoding="utf-8") as file_peta:
+        batas_provinsi = json.load(file_peta)
+    data_peta = df_c.copy()
+    data_peta["Nama_Peta"] = data_peta["Provinsi"].str.replace(r" \(\d{4}\)$", "", regex=True).replace({
+        "DKI Jakarta": "Jakarta Raya", "DI Yogyakarta": "Yogyakarta"
+    })
+    warna_klaster = ["#C85A32", "#1C7C91", "#2A9D8F", "#E9C46A", "#6D597A", "#8854D0"]
+    warna_peta = {f"Klaster {i+1}": warna_klaster[i % len(warna_klaster)] for i in range(k_val)}
+    st.markdown("##### Peta Klaster Provinsi per Tahun")
+    st.caption("Warna menunjukkan hasil klaster dari seluruh tahun yang dipilih. Pilih tab untuk melihat peta setiap tahun.")
+    tab_tahun = st.tabs([str(tahun) for tahun in tahun_terpilih])
+    for tab, tahun in zip(tab_tahun, tahun_terpilih):
+        with tab:
+            data_tahun = data_peta[data_peta["Tahun"] == tahun].sort_values("Klaster")
+            fig_map = px.choropleth(
+                data_tahun, geojson=batas_provinsi, locations="Nama_Peta",
+                featureidkey="properties.NAME_1", color="Klaster",
+                color_discrete_map=warna_peta,
+                category_orders={"Klaster": [f"Klaster {i+1}" for i in range(k_val)]},
+                hover_name="Provinsi", hover_data={"Nama_Peta": False, "Total_LTS_11_OPT_Ha": ":,.1f"},
+                title=f"Peta Klaster Provinsi Tahun {tahun}"
+            )
+            fig_map.update_geos(fitbounds="locations", visible=False)
+            fig_map.update_layout(paper_bgcolor="rgba(0,0,0,0)", height=450, margin=dict(t=50, b=10, l=10, r=10))
+            st.plotly_chart(fig_map, use_container_width=True)
 
     t1, t2 = st.columns([1, 1.3], gap="large")
     with t1:
@@ -545,6 +616,39 @@ else:
         * **Klaster 2 & 3 (Menengah & Rendah):** Kelompok provinsi dengan serangan spesifik (Jawa Barat, Gorontalo, NTB, Jawa Timur) serta kelompok provinsi dengan intensitas serangan rendah.
         """)
     st.divider()
+    st.markdown("### Ringkasan klaster dan mitigasi")
+    hasil_klaster = st.session_state.get("hasil_klaster_kesimpulan")
+    if hasil_klaster is None:
+        st.info("Buka menu Klustering dan pilih tahun serta jumlah klaster untuk melihat ringkasan di sini.")
+    else:
+        data_hasil = hasil_klaster["data"]
+        st.caption("Hasil terakhir di menu Klustering • Tahun: " + ", ".join(map(str, hasil_klaster["tahun"])) + f" • {hasil_klaster['k']} klaster")
+        st.caption("OPT dominan ditentukan dari rata-rata luas serangan, bukan dari pengaruh iklim. Label merupakan kaitan dari literatur.")
+        for nama_klaster, kelompok in data_hasil.groupby("Klaster", sort=True):
+            rata_opt = kelompok[opt_cols].mean().sort_values(ascending=False)
+            dominan = rata_opt[rata_opt > 0].head(3)
+            st.markdown(f"**{nama_klaster}** — {len(kelompok)} data provinsi-tahun; rata-rata total {kelompok['Total_LTS_11_OPT_Ha'].mean():,.1f} ha.")
+            if dominan.empty:
+                st.write("Tidak ada luas serangan OPT tercatat.")
+            else:
+                for nama_opt, luas in dominan.items():
+                    _, labels, mitigasi, _, _, _ = info_opt[nama_opt]
+                    st.markdown(f"- **{nama_opt}** ({luas:,.1f} ha rata-rata) · Iklim: {', '.join(labels) if labels else 'belum diberi label'} · Mitigasi: {mitigasi}.")
+
+    st.divider()
     st.markdown("#####  Dataset Gabungan 34 Provinsi (Tahun 2023)")
     st.dataframe(df, use_container_width=True)
     st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown("### Referensi")
+    st.markdown("""
+- [HortiFresh: Pest Management Guide for Sweet Pepper](https://www.hortifresh.org/wp-content/uploads/PestManagementGuide_SweetPepper_2022_online.pdf) — gejala dan mitigasi OPT cabai.
+- [ICAR-NCIPM: Integrated Pest Management for Chilli](https://nriipm.res.in/NCIPMPDFs/FOLDERS/chilienglish_.pdf) — pengelolaan hama terpadu.
+- [UF/IFAS: Some Common Diseases of Pepper](https://ask.ifas.ufl.edu/publication/VH054) — antraknose dan bercak daun dalam kondisi hangat dan basah.
+- [Bayer: Pepper Anthracnose](https://www.vegetables.bayer.com/language-masters/en-us/resources/growing-tips-and-innovation-articles/agronomic-spotlights/pepper-anthracnose.html) — kelembapan, hujan, dan mitigasi antraknose.
+- [Bayer: Bacterial Wilt](https://www.vegetables.bayer.com/us/en-us/resources/disease-guides/pepper-eggplant/bacterial-wilt-2.html) — suhu dan pengelolaan layu bakteri; sumber membahas kelembapan tanah, bukan kelembapan udara.
+- [Pakistan Journal of Phytopathology: Environmental Factors and Chilli Leaf Curl](https://www.pjp.pakps.com/index.php/PJP/article/view/333) — hubungan cuaca dan penyakit keriting cabai.
+- [Biovision: Fusarium Wilt](https://infonet-biovision.org/plant_pests/fusarium-wilt) — gejala dan pengelolaan layu Fusarium.
+    """)
+    st.markdown("**Sumber foto:**")
+    for nama_opt, (_, _, _, _, kredit, sumber_foto) in info_opt.items():
+        st.markdown(f"- {nama_opt}: [{kredit}]({sumber_foto})")
