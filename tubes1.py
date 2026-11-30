@@ -256,18 +256,45 @@ st.markdown("""
         font-weight: 700;
         white-space: nowrap;
     }
-    .st-key-opt_filter_panel {
+    .st-key-opt_filter_panel,
+    .st-key-cluster_summary_controls {
         background: rgba(255, 255, 255, 0.35);
         border-radius: 1rem;
     }
     .st-key-opt_filter_panel button[data-selected],
-    .st-key-opt_filter_panel button[aria-pressed="true"] {
+    .st-key-opt_filter_panel button[aria-pressed="true"],
+    .st-key-cluster_summary_controls button[data-selected],
+    .st-key-cluster_summary_controls button[aria-pressed="true"] {
         background: #1C7C91;
         border-color: #1C7C91;
         color: #FFFFFF;
     }
 
     /* Rincian OPT dominan di Data & Kesimpulan */
+    .cluster-summary-header {
+        background: linear-gradient(110deg, #E7F5F7, #FFF9EF);
+        border: 1px solid rgba(255, 255, 255, 0.85);
+        border-left: 5px solid #1C7C91;
+        border-radius: 1rem;
+        padding: clamp(1rem, 3vw, 1.7rem);
+    }
+    .cluster-summary-header h2 {
+        color: #124559;
+        font-size: clamp(1.65rem, 3.5vw, 2.4rem);
+        line-height: 1.2;
+        margin: 0 0 0.55rem;
+        padding: 0;
+    }
+    .cluster-summary-header p {
+        color: #264653;
+        margin: 0;
+    }
+    .cluster-summary-header .cluster-summary-meta {
+        color: #164E63;
+        font-size: 0.85rem;
+        font-weight: 700;
+        margin-top: 0.65rem;
+    }
     .cluster-opt-list > li + li {
         margin-top: 0.85rem;
     }
@@ -360,6 +387,8 @@ def tampilkan_katalog_opt():
 **🏷️ Ada label** berarti literatur melaporkan kaitan antara OPT dan faktor iklim tersebut. Kesimpulan sebab-akibat memerlukan bukti tambahan.
 
 **○ Tanpa label** berarti OPT ini belum diberi label iklim di katalog. Faktor iklim masih mungkin berperan.
+
+💡 Coba pilih **Curah hujan** untuk melihat contoh OPT yang memiliki label itu.
 """)
 
     if pilihan == "Semua OPT":
@@ -399,6 +428,132 @@ def tampilkan_katalog_opt():
 </div>""",
                 unsafe_allow_html=True,
             )
+
+
+@st.fragment
+def tampilkan_ringkasan_klaster(hasil_klaster):
+    meta = ""
+    if hasil_klaster is not None:
+        tahun = ", ".join(map(str, hasil_klaster["tahun"]))
+        meta = (
+            f'<p class="cluster-summary-meta">Hasil terakhir di menu Klustering '
+            f'• Tahun {escape(tahun)} • {hasil_klaster["k"]} klaster</p>'
+        )
+    st.markdown(
+        f"""<section class="cluster-summary-header">
+    <h2>Ringkasan Klaster dan Mitigasi</h2>
+    <p>Bandingkan luas serangan, lihat provinsi anggota, dan kenali mitigasi OPT dominan di tiap klaster.</p>
+    {meta}
+</section>""",
+        unsafe_allow_html=True,
+    )
+    if hasil_klaster is None:
+        st.info("Buka menu Klustering dan pilih tahun serta jumlah klaster untuk melihat ringkasan di sini.")
+        return
+
+    data_hasil = hasil_klaster["data"]
+    statistik = data_hasil.groupby("Klaster", sort=True)["Total_LTS_11_OPT_Ha"].agg(
+        Catatan="size", Rata_rata="mean", Akumulasi="sum"
+    )
+    opsi_klaster = statistik.index.tolist()
+    opsi_ukuran = {"Rata-rata per catatan": "Rata_rata", "Akumulasi": "Akumulasi"}
+    with st.container(border=True, key="cluster_summary_controls"):
+        pilih_klaster, pilih_ukuran = st.columns([1.35, 1])
+        nama_klaster = pilih_klaster.pills(
+            "Pilih klaster", opsi_klaster, default=opsi_klaster[0], key="ringkasan_klaster_dipilih",
+        ) or opsi_klaster[0]
+        ukuran = pilih_ukuran.pills(
+            "Bandingkan luas serangan", list(opsi_ukuran),
+            default="Rata-rata per catatan", key="ringkasan_ukuran_klaster",
+        ) or "Rata-rata per catatan"
+
+    pembanding = statistik.reset_index().sort_values(opsi_ukuran[ukuran], ascending=False, kind="stable")
+    fig = px.bar(
+        pembanding, x=opsi_ukuran[ukuran], y="Klaster", orientation="h", text_auto=",.0f",
+        custom_data=["Catatan", "Rata_rata", "Akumulasi"],
+    )
+    fig.update_traces(
+        marker_color=["#1C7C91" if nama == nama_klaster else "#91B4BB" for nama in pembanding["Klaster"]],
+        hovertemplate=(
+            "<b>%{y}</b><br>%{customdata[0]} catatan provinsi-tahun"
+            "<br>Rata-rata %{customdata[1]:,.1f} ha<br>Akumulasi %{customdata[2]:,.1f} ha<extra></extra>"
+        ),
+    )
+    fig.update_yaxes(title_text=None, categoryorder="array", categoryarray=pembanding["Klaster"].tolist(), autorange="reversed")
+    fig.update_xaxes(title_text=f"{ukuran} (ha)", rangemode="tozero")
+    fig.update_layout(
+        height=max(170, 78 + 33 * len(statistik)), margin=dict(t=12, b=40, l=10, r=18),
+        plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+    )
+    st.plotly_chart(fig, key="ringkasan_grafik_klaster", config={"displayModeBar": False})
+
+    kelompok = data_hasil[data_hasil["Klaster"] == nama_klaster]
+    terpilih = statistik.loc[nama_klaster]
+    jumlah = len(kelompok)
+    total_luas = statistik["Akumulasi"].sum()
+    porsi_luas = terpilih["Akumulasi"] / total_luas if total_luas else 0.0
+    peringkat = statistik[["Rata_rata", "Akumulasi"]].rank(ascending=False, method="min").loc[nama_klaster]
+
+    st.markdown(f"#### Apa arti {nama_klaster}?")
+    catatan, rerata, akumulasi = st.columns(3)
+    catatan.metric("Catatan provinsi-tahun", f"{jumlah} dari {len(data_hasil)}")
+    rerata.metric("Rata-rata serangan", f"{terpilih['Rata_rata']:,.1f} ha")
+    akumulasi.metric("Akumulasi serangan", f"{terpilih['Akumulasi']:,.1f} ha")
+    st.markdown(
+        f"Rata-rata serangannya berada di **peringkat {peringkat['Rata_rata']:.0f} dari {len(statistik)}** "
+        f"dan akumulasinya di **peringkat {peringkat['Akumulasi']:.0f}**. "
+        f"Klaster ini mencakup **{jumlah / len(data_hasil):.1%} catatan** dan menyumbang "
+        f"**{porsi_luas:.1%} luas serangan tercatat** dari seluruh klaster."
+    )
+    if jumlah == 1:
+        st.caption("Profil ini berasal dari satu provinsi pada satu tahun. Buka daftar anggota untuk melihat kasusnya.")
+    with st.expander("Cara membaca angka"):
+        st.markdown("""
+**Rata-rata per catatan** menunjukkan luas serangan per provinsi pada satu tahun. **Akumulasi** menjumlahkan luas serangan seluruh anggota klaster, sehingga jumlah anggota ikut menentukan hasilnya.
+
+**Label iklim** merangkum kaitan dari literatur. Untuk membandingkan tingkat serangan relatif antarprovinsi, kamu juga perlu mengetahui luas tanamnya.
+""")
+
+    anggota_per_tahun = list(kelompok.groupby("Tahun", sort=True))
+    tahun_anggota = ", ".join(str(tahun) for tahun, _ in anggota_per_tahun)
+    with st.expander(f"Daftar provinsi per tahun · {tahun_anggota}", expanded=jumlah <= 12):
+        for tahun, anggota in anggota_per_tahun:
+            nama_provinsi = anggota["Provinsi"].str.removesuffix(f" ({tahun})").sort_values()
+            st.markdown(f"**{tahun}** ({len(anggota)} provinsi) · {', '.join(nama_provinsi)}")
+
+    st.markdown("##### OPT dominan dan mitigasi")
+    rata_opt = kelompok[opt_cols].mean().sort_values(ascending=False)
+    dominan = rata_opt[rata_opt > 0].head(3)
+    if dominan.empty:
+        st.write("Tidak ada luas serangan OPT tercatat.")
+        return
+    opt_utama = dominan.index[0]
+    if terpilih["Rata_rata"] > 0:
+        porsi_opt = dominan.iloc[0] / terpilih["Rata_rata"]
+        st.markdown(f"**{opt_utama}** memiliki rata-rata serangan tertinggi dan menyumbang sekitar **{porsi_opt:.1%}** dari luas serangan klaster ini.")
+
+    rincian_opt = []
+    for nama_opt, luas in dominan.items():
+        _, labels, mitigasi, _, _, _ = info_opt[nama_opt]
+        pil_iklim = "".join(
+            f'<span class="opt-climate-pill">{escape(label)}</span>' for label in labels
+        ) or '<span class="opt-climate-pill cluster-no-label">Belum diberi label</span>'
+        pil_mitigasi = "".join(
+            f'<span class="opt-climate-pill cluster-mitigation-pill">{escape(langkah.strip())}</span>'
+            for langkah in mitigasi.split(";")
+        )
+        rincian_opt.append(
+            f"""<li><strong>{escape(nama_opt)}</strong> ({luas:,.1f} ha rata-rata)
+    <dl class="cluster-opt-rows">
+        <dt>Iklim</dt><dd>{pil_iklim}</dd>
+        <dt>Mitigasi</dt><dd>{pil_mitigasi}</dd>
+    </dl>
+</li>"""
+        )
+    st.markdown(
+        '<ul class="cluster-opt-list">\n' + "\n".join(rincian_opt) + "\n</ul>",
+        unsafe_allow_html=True,
+    )
 
 
 # ==============================================================================
@@ -765,52 +920,7 @@ else:
         * **Klaster 2 & 3 (Menengah & Rendah):** Kelompok provinsi dengan serangan spesifik (Jawa Barat, Gorontalo, NTB, Jawa Timur) serta kelompok provinsi dengan intensitas serangan rendah.
         """)
     st.divider()
-    st.markdown("### Ringkasan klaster dan mitigasi")
-    hasil_klaster = st.session_state.get("hasil_klaster_kesimpulan")
-    if hasil_klaster is None:
-        st.info("Buka menu Klustering dan pilih tahun serta jumlah klaster untuk melihat ringkasan di sini.")
-    else:
-        data_hasil = hasil_klaster["data"]
-        st.caption("Hasil terakhir di menu Klustering • Tahun: " + ", ".join(map(str, hasil_klaster["tahun"])) + f" • {hasil_klaster['k']} klaster")
-        st.caption("OPT dominan ditentukan dari rata-rata luas serangan, bukan dari pengaruh iklim. Label merupakan kaitan dari literatur.")
-        for nama_klaster, kelompok in data_hasil.groupby("Klaster", sort=True):
-            rata_total = kelompok["Total_LTS_11_OPT_Ha"].mean()
-            st.markdown(f"#### {nama_klaster}\n\n{len(kelompok)} data provinsi-tahun • Rata-rata total {rata_total:,.1f} ha")
-
-            anggota_per_tahun = list(kelompok.groupby("Tahun", sort=True))
-            tahun_anggota = ", ".join(str(tahun) for tahun, _ in anggota_per_tahun)
-            with st.expander(f"Daftar provinsi per tahun · {tahun_anggota}", expanded=len(kelompok) <= 12):
-                for tahun, anggota in anggota_per_tahun:
-                    nama_provinsi = anggota["Provinsi"].str.removesuffix(f" ({tahun})").sort_values()
-                    st.markdown(f"**{tahun}** ({len(anggota)} provinsi) · {', '.join(nama_provinsi)}")
-
-            rata_opt = kelompok[opt_cols].mean().sort_values(ascending=False)
-            dominan = rata_opt[rata_opt > 0].head(3)
-            if dominan.empty:
-                st.write("Tidak ada luas serangan OPT tercatat.")
-            else:
-                rincian_opt = []
-                for nama_opt, luas in dominan.items():
-                    _, labels, mitigasi, _, _, _ = info_opt[nama_opt]
-                    pil_iklim = "".join(
-                        f'<span class="opt-climate-pill">{escape(label)}</span>' for label in labels
-                    ) or '<span class="opt-climate-pill cluster-no-label">Belum diberi label</span>'
-                    pil_mitigasi = "".join(
-                        f'<span class="opt-climate-pill cluster-mitigation-pill">{escape(langkah.strip())}</span>'
-                        for langkah in mitigasi.split(";")
-                    )
-                    rincian_opt.append(
-                        f"""<li><strong>{escape(nama_opt)}</strong> ({luas:,.1f} ha rata-rata)
-    <dl class="cluster-opt-rows">
-        <dt>Iklim</dt><dd>{pil_iklim}</dd>
-        <dt>Mitigasi</dt><dd>{pil_mitigasi}</dd>
-    </dl>
-</li>"""
-                    )
-                st.markdown(
-                    '<ul class="cluster-opt-list">\n' + "\n".join(rincian_opt) + "\n</ul>",
-                    unsafe_allow_html=True,
-                )
+    tampilkan_ringkasan_klaster(st.session_state.get("hasil_klaster_kesimpulan"))
 
     st.divider()
     st.markdown("#####  Dataset Gabungan 34 Provinsi (Tahun 2023)")
