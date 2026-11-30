@@ -295,6 +295,33 @@ st.markdown("""
         font-weight: 700;
         margin-top: 0.65rem;
     }
+    .cluster-priority-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+        gap: 0.75rem;
+    }
+    .cluster-priority-card {
+        background: rgba(255, 255, 255, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.8);
+        border-radius: 0.85rem;
+        padding: 0.85rem 1rem;
+    }
+    .cluster-priority-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.55rem;
+        margin-top: 0.4rem;
+        font-size: 0.82rem;
+    }
+    .cluster-priority-card p {
+        margin: 0.55rem 0 0;
+    }
+    .cluster-priority-card .cluster-priority-0 { background: #8A3027; }
+    .cluster-priority-card .cluster-priority-1 { background: #91451F; }
+    .cluster-priority-card .cluster-priority-2 { background: #EEE1B8; color: #513A12; }
+    .cluster-priority-card .cluster-priority-3 { background: #CFE8E6; color: #164E63; }
+    .cluster-priority-card .cluster-priority-4 { background: #E5EDEE; color: #264653; }
     .cluster-opt-list > li + li {
         margin-top: 0.85rem;
     }
@@ -430,6 +457,15 @@ def tampilkan_katalog_opt():
             )
 
 
+PRIORITAS_KLASTER = ("Sangat tinggi", "Tinggi", "Sedang", "Rendah", "Sangat rendah")
+
+
+def indeks_prioritas_klaster(peringkat, jumlah_klaster):
+    if jumlah_klaster <= 1:
+        return 2
+    return round((peringkat - 1) * (len(PRIORITAS_KLASTER) - 1) / (jumlah_klaster - 1))
+
+
 @st.fragment
 def tampilkan_ringkasan_klaster(hasil_klaster):
     meta = ""
@@ -453,10 +489,12 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
 
     data_hasil = hasil_klaster["data"]
     statistik = data_hasil.groupby("Klaster", sort=True)["Total_LTS_11_OPT_Ha"].agg(
-        Catatan="size", Rata_rata="mean", Akumulasi="sum"
+        Pasangan="size", Rata_rata="mean", Akumulasi="sum"
     )
+    jumlah_klaster = len(statistik)
     opsi_klaster = statistik.index.tolist()
-    opsi_ukuran = {"Rata-rata per catatan": "Rata_rata", "Akumulasi": "Akumulasi"}
+    label_rerata = "Rata-rata per provinsi-tahun"
+    opsi_ukuran = {label_rerata: "Rata_rata", "Akumulasi": "Akumulasi"}
     with st.container(border=True, key="cluster_summary_controls"):
         pilih_klaster, pilih_ukuran = st.columns([1.35, 1])
         nama_klaster = pilih_klaster.pills(
@@ -464,25 +502,26 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
         ) or opsi_klaster[0]
         ukuran = pilih_ukuran.pills(
             "Bandingkan luas serangan", list(opsi_ukuran),
-            default="Rata-rata per catatan", key="ringkasan_ukuran_klaster",
-        ) or "Rata-rata per catatan"
+            default=label_rerata, format_func=str, key="ringkasan_ukuran_klaster",
+        ) or label_rerata
 
     pembanding = statistik.reset_index().sort_values(opsi_ukuran[ukuran], ascending=False, kind="stable")
     fig = px.bar(
         pembanding, x=opsi_ukuran[ukuran], y="Klaster", orientation="h", text_auto=",.0f",
-        custom_data=["Catatan", "Rata_rata", "Akumulasi"],
+        custom_data=["Pasangan", "Rata_rata", "Akumulasi"],
     )
     fig.update_traces(
         marker_color=["#1C7C91" if nama == nama_klaster else "#91B4BB" for nama in pembanding["Klaster"]],
         hovertemplate=(
-            "<b>%{y}</b><br>%{customdata[0]} catatan provinsi-tahun"
-            "<br>Rata-rata %{customdata[1]:,.1f} ha<br>Akumulasi %{customdata[2]:,.1f} ha<extra></extra>"
+            "<b>%{y}</b><br>%{customdata[0]} pasangan provinsi dan tahun"
+            "<br>Rata-rata per pasangan %{customdata[1]:,.1f} ha"
+            "<br>Akumulasi %{customdata[2]:,.1f} ha<extra></extra>"
         ),
     )
     fig.update_yaxes(title_text=None, categoryorder="array", categoryarray=pembanding["Klaster"].tolist(), autorange="reversed")
     fig.update_xaxes(title_text=f"{ukuran} (ha)", rangemode="tozero")
     fig.update_layout(
-        height=max(170, 78 + 33 * len(statistik)), margin=dict(t=12, b=40, l=10, r=18),
+        height=max(170, 78 + 33 * jumlah_klaster), margin=dict(t=12, b=40, l=10, r=18),
         plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
     )
     st.plotly_chart(fig, key="ringkasan_grafik_klaster", config={"displayModeBar": False})
@@ -490,29 +529,87 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
     kelompok = data_hasil[data_hasil["Klaster"] == nama_klaster]
     terpilih = statistik.loc[nama_klaster]
     jumlah = len(kelompok)
+    jumlah_pasangan = len(data_hasil)
     total_luas = statistik["Akumulasi"].sum()
     porsi_luas = terpilih["Akumulasi"] / total_luas if total_luas else 0.0
     peringkat = statistik[["Rata_rata", "Akumulasi"]].rank(ascending=False, method="min").loc[nama_klaster]
 
     st.markdown(f"#### Apa arti {nama_klaster}?")
-    catatan, rerata, akumulasi = st.columns(3)
-    catatan.metric("Catatan provinsi-tahun", f"{jumlah} dari {len(data_hasil)}")
-    rerata.metric("Rata-rata serangan", f"{terpilih['Rata_rata']:,.1f} ha")
+    pasangan, rerata, akumulasi = st.columns(3)
+    pasangan.metric("Pasangan provinsi dan tahun", f"{jumlah} dari {jumlah_pasangan}")
+    rerata.metric(label_rerata, f"{terpilih['Rata_rata']:,.1f} ha")
     akumulasi.metric("Akumulasi serangan", f"{terpilih['Akumulasi']:,.1f} ha")
     st.markdown(
-        f"Rata-rata serangannya berada di **peringkat {peringkat['Rata_rata']:.0f} dari {len(statistik)}** "
-        f"dan akumulasinya di **peringkat {peringkat['Akumulasi']:.0f}**. "
-        f"Klaster ini mencakup **{jumlah / len(data_hasil):.1%} catatan** dan menyumbang "
-        f"**{porsi_luas:.1%} luas serangan tercatat** dari seluruh klaster."
+        f"Klaster ini mencakup **{jumlah / jumlah_pasangan:.1%} dari seluruh pasangan provinsi dan tahun** "
+        f"dan menyumbang **{porsi_luas:.1%} dari total luas serangan 11 OPT** di semua klaster untuk tahun yang dipilih."
     )
     if jumlah == 1:
         st.caption("Profil ini berasal dari satu provinsi pada satu tahun. Buka daftar anggota untuk melihat kasusnya.")
-    with st.expander("Cara membaca angka"):
+
+    st.markdown("##### Prioritas relatif dan langkah berikutnya")
+    ukuran_prioritas = (
+        ("Fokus pemeriksaan wilayah", "Rata_rata", label_rerata, (
+            "Dahulukan pemeriksaan provinsi anggota, dimulai dari wilayah dengan luas serangan terbesar di klaster ini.",
+            "Lakukan pemeriksaan berkala di provinsi anggota dan utamakan OPT dengan luas serangan tertinggi.",
+            "Lanjutkan pemantauan rutin. Tingkatkan pemeriksaan bila laporan terbaru menunjukkan kenaikan luas serangan.",
+        )),
+        ("Cakupan pemantauan", "Akumulasi", "Akumulasi luas serangan", (
+            "Dahulukan cakupan pemantauan klaster ini jika tujuannya menjangkau luas serangan terbesar secara keseluruhan.",
+            "Atur cakupan pemantauan berdasarkan daftar provinsi per tahun dan luas serangan masing-masing.",
+            "Fokuskan pemantauan pada anggota dengan luas serangan terbesar. Pertimbangkan perluasan jika serangan menyebar.",
+        )),
+    )
+    kartu_prioritas = []
+    for judul, kolom, dasar, (saran_tinggi, saran_sedang, saran_rendah) in ukuran_prioritas:
+        urutan = int(peringkat[kolom])
+        if statistik[kolom].nunique() <= 1:
+            indeks, tingkat, posisi = 2, "Setara", "Nilainya sama di semua klaster"
+            langkah = "Gunakan laporan terbaru dan OPT dominan untuk menentukan lokasi yang perlu diperiksa lebih dulu."
+        else:
+            indeks = indeks_prioritas_klaster(urutan, jumlah_klaster)
+            tingkat = PRIORITAS_KLASTER[indeks]
+            posisi = f"Peringkat {urutan} dari {jumlah_klaster}"
+            if indeks < 2:
+                langkah = saran_tinggi
+            elif indeks > 2:
+                langkah = saran_rendah
+            else:
+                langkah = saran_sedang
+        kartu_prioritas.append(
+            f"""<div class="cluster-priority-card">
+    <strong>{judul}</strong>
+    <div class="cluster-priority-line">
+        <span class="opt-climate-pill cluster-priority-{indeks}">{tingkat}</span>
+        <span>{posisi} · {dasar}</span>
+    </div>
+    <p>{langkah}</p>
+</div>"""
+        )
+    st.markdown('<div class="cluster-priority-grid">\n' + "\n".join(kartu_prioritas) + "\n</div>", unsafe_allow_html=True)
+
+    if terpilih["Akumulasi"] > 0:
+        anggota_teratas = kelompok.loc[kelompok["Total_LTS_11_OPT_Ha"].idxmax()]
+        tahun_teratas = anggota_teratas["Tahun"]
+        provinsi_teratas = anggota_teratas["Provinsi"].removesuffix(f" ({tahun_teratas})")
+        st.markdown(
+            f"**Mulai tinjau {provinsi_teratas} ({tahun_teratas})**, anggota dengan luas serangan terbesar "
+            f"di klaster ini (**{anggota_teratas['Total_LTS_11_OPT_Ha']:,.1f} ha**). "
+            "Cek laporan terbaru di wilayah itu, lalu gunakan daftar OPT dominan dan mitigasi di bawah."
+        )
+    st.caption("Prioritas ini berlaku untuk perbandingan klaster pada tahun yang dipilih. Status darurat perlu ditentukan dari pemeriksaan lapangan dan ambang yang relevan.")
+
+    with st.expander("Cara membaca angka dan skala prioritas"):
         st.markdown("""
-**Rata-rata per catatan** menunjukkan luas serangan per provinsi pada satu tahun. **Akumulasi** menjumlahkan luas serangan seluruh anggota klaster, sehingga jumlah anggota ikut menentukan hasilnya.
+**Satu pasangan provinsi dan tahun** berarti satu provinsi pada satu tahun. **Rata-rata** membagi luas serangan total klaster dengan jumlah pasangan. **Akumulasi** menjumlahkan luas serangan dari semua pasangan dalam klaster.
 
 **Label iklim** merangkum kaitan dari literatur. Untuk membandingkan tingkat serangan relatif antarprovinsi, kamu juga perlu mengetahui luas tanamnya.
 """)
+        skala = " • ".join(
+            f"{urutan} {PRIORITAS_KLASTER[indeks_prioritas_klaster(urutan, jumlah_klaster)]}"
+            for urutan in range(1, jumlah_klaster + 1)
+        )
+        st.markdown(f"**Skala peringkat untuk {jumlah_klaster} klaster**\n\n{skala}")
+        st.caption("Peringkat 1 berarti luas serangan tertinggi. Nilai yang sama berbagi peringkat dan prioritas.")
 
     anggota_per_tahun = list(kelompok.groupby("Tahun", sort=True))
     tahun_anggota = ", ".join(str(tahun) for tahun, _ in anggota_per_tahun)
@@ -525,7 +622,7 @@ def tampilkan_ringkasan_klaster(hasil_klaster):
     rata_opt = kelompok[opt_cols].mean().sort_values(ascending=False)
     dominan = rata_opt[rata_opt > 0].head(3)
     if dominan.empty:
-        st.write("Tidak ada luas serangan OPT tercatat.")
+        st.write("Dataset tidak memuat luas serangan OPT di atas nol untuk anggota klaster ini.")
         return
     opt_utama = dominan.index[0]
     if terpilih["Rata_rata"] > 0:
